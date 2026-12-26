@@ -51,7 +51,7 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           globIgnores: ['**/*.mp3'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/assets\/aistudio\//],
+          navigateFallbackDenylist: [/\/api\//, /\/assets\/aistudio\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -103,6 +103,12 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+          }
+          // Emit GitHub Pages SPA fallback (404.html) and .nojekyll on build
+          const indexHtml = path.join(distDir, 'index.html');
+          if (fs.existsSync(indexHtml)) {
+            fs.copyFileSync(indexHtml, path.join(distDir, '404.html'));
+            fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
           }
         },
       },

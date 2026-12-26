@@ -7,7 +7,8 @@ import { computeDrawingRoundScores } from '../shared/gameTypes';
 import {
   createInitialJingleDirectorState,
   evaluateJingleBellTrigger,
-  LOBBY_MUSIC_SRC,
+  LOBBY_MUSIC_ASSET_PATH,
+  resolvePublicAssetUrl,
   type JingleBellDirectorState,
   type JingleBellEvent,
 } from '../shared/finaleAndAudio';
@@ -176,7 +177,7 @@ export const PresenterView: React.FC<PresenterViewProps> = ({ onExit }) => {
     <div className="relative min-h-screen w-full overflow-hidden bg-[#1F050B] text-[#FFF8F0]">
       <audio
         ref={lobbyAudioRef}
-        src={LOBBY_MUSIC_SRC}
+        src={resolvePublicAssetUrl(LOBBY_MUSIC_ASSET_PATH, import.meta.env.BASE_URL)}
         loop
         preload="auto"
         data-testid="presenter-lobby-audio"

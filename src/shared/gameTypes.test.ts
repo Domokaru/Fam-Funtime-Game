@@ -26,13 +26,16 @@ import {
   buildFinaleRevealSchedule,
   computeAudioFadeVolume,
   createInitialJingleDirectorState,
+  CREST_ASSET_PATH,
   evaluateJingleBellTrigger,
   getActiveFinaleStep,
   JINGLE_AMBIENT_COOLDOWN_MS,
+  LOBBY_MUSIC_ASSET_PATH,
   LOBBY_MUSIC_FADE_IN_MS,
   LOBBY_MUSIC_FADE_OUT_MS,
   LOBBY_MUSIC_SRC,
   LOBBY_MUSIC_TARGET_VOLUME,
+  resolvePublicAssetUrl,
 } from './finaleAndAudio';
 import { HOLIDAY_DRAWING_BANK, HOLIDAY_TRIVIA_BANK } from './holidayContent';
 
@@ -464,4 +467,20 @@ test('computeAudioFadeVolume smoothly eases lobby music fade-in, fade-out, and c
   assert.equal(computeAudioFadeVolume(-0.5, 1.5, 500, 0), 1);
   assert.equal(computeAudioFadeVolume(0.4, 0, -100, 1000), 0.4);
 });
+
+test('resolvePublicAssetUrl handles root and GitHub Pages subpath base URLs cleanly', () => {
+  assert.equal(
+    resolvePublicAssetUrl(CREST_ASSET_PATH, '/'),
+    '/assets/aistudio/1798241148386_cba3f6a9.jpg'
+  );
+  assert.equal(
+    resolvePublicAssetUrl(LOBBY_MUSIC_ASSET_PATH, '/family-holiday-funtimes/'),
+    '/family-holiday-funtimes/assets/aistudio/HPCAmbiance_974b25f2.mp3'
+  );
+  assert.equal(
+    resolvePublicAssetUrl(`/${CREST_ASSET_PATH}`, '/family-holiday-funtimes'),
+    '/family-holiday-funtimes/assets/aistudio/1798241148386_cba3f6a9.jpg'
+  );
+});
+
 

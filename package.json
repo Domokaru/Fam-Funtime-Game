@@ -1,5 +1,6 @@
 {
   "name": "react-example",
+  "description": "Real-time multiplayer holiday trivia (190 questions) and live drawing (125 prompts) party PWA for TV/video-call screen sharing and phones, with looping lobby ambiance, drumroll finale, and Cloud Firestore sync.",
   "private": true,
   "version": "0.0.0",
   "type": "module",

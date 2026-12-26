@@ -1,6 +1,6 @@
 {
   "name": "Family Holiday Funtimes",
-  "description": "Real-time multiplayer holiday trivia and live drawing party PWA designed to be screen-shared on a TV or video call while guests play from their phones.",
+  "description": "Real-time multiplayer holiday trivia (190 questions) and live drawing (125 prompts) party PWA for TV or video-call screen sharing while guests play from their phones.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

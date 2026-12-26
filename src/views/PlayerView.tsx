@@ -29,7 +29,11 @@ import {
   TRIVIA_OPTION_META,
   type TriviaOptionKey,
 } from '../shared/gameTypes';
-import { buildFinaleRevealSchedule } from '../shared/finaleAndAudio';
+import {
+  buildFinaleRevealSchedule,
+  CREST_ASSET_PATH,
+  resolvePublicAssetUrl,
+} from '../shared/finaleAndAudio';
 import {
   AmbientGoldStardustCanvas,
   GoldShimmerTransition,
@@ -40,7 +44,7 @@ import { TriviaOptionIcon } from '../components/TriviaOptionIcon';
 import { PlayerDrawingController } from '../components/player/PlayerDrawingController';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
-const CREST_SRC = '/assets/aistudio/1798241148386_cba3f6a9.jpg';
+const CREST_SRC = resolvePublicAssetUrl(CREST_ASSET_PATH, import.meta.env.BASE_URL);
 const OPTION_KEYS: TriviaOptionKey[] = ['A', 'B', 'C', 'D'];
 
 interface PlayerViewProps {

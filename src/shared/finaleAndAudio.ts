@@ -251,11 +251,28 @@ export function evaluateJingleBellTrigger(
 // Presenter Lobby Ambient Music Fade Curve & Config
 // ============================================================================
 
-export const LOBBY_MUSIC_SRC = '/assets/aistudio/HPCAmbiance_974b25f2.mp3';
+export const CREST_ASSET_PATH = 'assets/aistudio/1798241148386_cba3f6a9.jpg';
+export const LOBBY_MUSIC_ASSET_PATH = 'assets/aistudio/HPCAmbiance_974b25f2.mp3';
+export const LOBBY_MUSIC_SRC = `/${LOBBY_MUSIC_ASSET_PATH}`;
 export const LOBBY_MUSIC_TARGET_VOLUME = 0.42;
 export const LOBBY_MUSIC_FADE_IN_MS = 2800;
 export const LOBBY_MUSIC_FADE_OUT_MS = 1400;
 export const LOBBY_MUSIC_MUTE_FADE_MS = 220;
+
+/**
+ * Resolves a public/ asset path against Vite's configured `BASE_URL` so
+ * images and audio work identically at `/` and under GitHub Pages subpaths
+ * like `/family-holiday-funtimes/`.
+ */
+export function resolvePublicAssetUrl(assetPath: string, baseUrl = '/'): string {
+  const normalizedBase = baseUrl
+    ? baseUrl.endsWith('/')
+      ? baseUrl
+      : `${baseUrl}/`
+    : '/';
+  const cleanAsset = assetPath.replace(/^\/+/, '');
+  return `${normalizedBase}${cleanAsset}`;
+}
 
 /**
  * Computes a smoothly eased volume in [0, 1] between `startVolume` and

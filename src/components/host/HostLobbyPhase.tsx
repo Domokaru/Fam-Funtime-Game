@@ -9,7 +9,9 @@ import {
   type RoomState,
 } from '../../shared/gameTypes';
 
-const CREST_SRC = '/assets/aistudio/1798241148386_cba3f6a9.jpg';
+import { CREST_ASSET_PATH, resolvePublicAssetUrl } from '../../shared/finaleAndAudio';
+
+const CREST_SRC = resolvePublicAssetUrl(CREST_ASSET_PATH, import.meta.env.BASE_URL);
 
 const GUEST_BUBBLE_PALETTES = [
   'bg-[#E63946]/28 border-[#E63946]/55 text-[#FFF8F0]',
