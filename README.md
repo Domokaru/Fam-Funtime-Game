@@ -1,11 +1,30 @@
-<div align="center">
+# Family Holiday Funtimes
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A real-time multiplayer holiday trivia and live drawing party Progressive Web App (PWA) designed to be screen-shared on a TV or video call (such as Microsoft Teams) while guests play from their phones.
 
-  <h1>Built with AI Studio</h2>
+## Views & Join Codes
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+Everyone opens the same landing URL (`/`):
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **Player Controller (`/`)** — Join Code: `FAM`
+- **Presenter Broadcast Screen (`/presenter`)** — Join Code: `FAM123`
+- **Game Master Console (`/host`)** — Join Code: `FAM321`
 
-</div>
+## Local Development
+
+```bash
+npm install
+npm run dev
+```
+
+The Express + Vite dev server starts on `http://localhost:3000` with health check at `GET /api/health`.
+
+## Verification & Deployment
+
+```bash
+npm run lint
+npx eslint firestore.rules
+npm run build
+```
+
+See [DEPLOY.md](./DEPLOY.md) for deploying to a brand-new Firebase project and Firebase Hosting.

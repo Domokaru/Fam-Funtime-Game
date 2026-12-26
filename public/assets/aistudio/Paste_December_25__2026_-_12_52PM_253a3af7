@@ -1,0 +1,314 @@
+# Build Specification: Hallauer Holiday Party Game
+
+Build a complete, production-ready, real-time multiplayer holiday trivia and live drawing party web app called **Hallauer Holiday Party Game**, designed to be screen-shared on a TV or video call (e.g., Microsoft Teams) while guests play from their phones.
+
+Create a brand-new repository and wire it to a **brand-new Firebase project** (Cloud Firestore `(default)` database + Firebase Hosting). Do not reference any prior Firebase project IDs or legacy credentials.
+
+---
+
+## 1. Tech Stack & Architecture
+
+- **Frontend:** React 19, TypeScript (strict), Vite, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react` icons, `qrcode` (`@types/qrcode`)
+- **Backend / Real-Time Sync:** Firebase v13 Web SDK (`firebase/app` + `firebase/firestore` ONLY — no Firebase Auth provider required, no WebSockets backend required)
+- **Dev/Prod Local Server:** Express (`server.ts`) running Vite middleware in dev (`tsx server.ts` on port `3000`) and serving `dist/` + `GET /api/health` (`{ ok: true, room: "USAA", backend: "firestore" }`) in production; also deploys cleanly as a 100% static SPA to **Firebase Hosting** (`dist/` with `** -> /index.html` SPA rewrites)
+- **Rules Linting:** ESLint flat config (`eslint.config.js`) with `@firebase/eslint-plugin-security-rules` validating `firestore.rules`
+- **Constraints:** No AI/LLM features, no chat panels, no mock data, no `window.alert`/`window.confirm`/`window.open`
+
+### Project File Structure
+
+```text
+├── .env.example
+├── .firebaserc
+├── .gitignore
+├── firebase.json
+├── firestore.rules
+├── firestore.indexes.json
+├── firebase-blueprint.json
+├── firebase-applet-config.json
+├── eslint.config.js
+├── index.html
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+├── server.ts
+├── DEPLOY.md
+├── README.md
+└── src/
+    ├── main.tsx
+    ├── App.tsx
+    ├── index.css
+    ├── firebase.ts
+    ├── assets/images/           # Festive winter night backdrop & holiday crest emblem
+    ├── contexts/
+    │   └── FirebaseAuthContext.tsx
+    ├── hooks/
+    │   └── useRoomSocket.ts
+    ├── shared/
+    │   ├── gameTypes.ts
+    │   └── holidayContent.ts
+    ├── utils/
+    │   └── holidayAudio.ts
+    ├── views/
+    │   ├── PlayerView.tsx
+    │   ├── HostView.tsx
+    │   └── PresenterView.tsx
+    └── components/
+        ├── ErrorBoundary.tsx
+        ├── DrawingCanvasView.tsx
+        ├── OrientationGuards.tsx
+        ├── TriviaOptionIcon.tsx
+        ├── WinterAtmosphere.tsx
+        ├── host/
+        │   ├── HostLobbyPhase.tsx
+        │   ├── HostTriviaPhase.tsx
+        │   ├── HostDrawingPhase.tsx
+        │   └── HostLeaderboardPhase.tsx
+        └── player/
+            └── PlayerDrawingController.tsx
+```
+
+---
+
+## 2. Visual Design System & Atmosphere
+
+### Palette (Winter Night & Festive Gold)
+- **Winter Deep (Primary BG):** `#0B132B`
+- **Winter Slate (Card BG):** `#132238`
+- **Holly Red (Option A / Urgency / Danger):** `#E63946`
+- **Evergreen (Option B / Primary Confirm):** `#1B7F5C` (Bright hover: `#2A9D8F`)
+- **Holiday Gold (Option C / Primary CTA / Highlights / 1st Place):** `#F4C430`
+- **Royal/Sky Blue (Option D):** `#0284C7` (Accent `#0EA5E9`)
+- **Frost Cyan (Secondary Accents / Timers / Status):** `#72EFDD`
+- **Snow White (Primary Text):** `#F8FAFC`
+
+### Typography (Google Fonts in `index.html`)
+- **Display / Headings:** `"Fraunces", Georgia, serif` (weights 600, 700, `text-wrap: balance`)
+- **Body / UI:** `"Plus Jakarta Sans", system-ui, sans-serif` (weights 400, 500, 600, 700)
+- **Numbers / Codes / Timers / Scores:** `"JetBrains Mono", monospace` (weights 500, 600, 700, always paired with `tabular-nums`)
+
+### Surfaces & Custom CSS (`src/index.css`)
+- **`.frost-panel`**: `background: linear-gradient(155deg, rgba(19, 34, 56, 0.82), rgba(11, 19, 43, 0.88))`, `backdrop-filter: blur(16px)`, `border: 1px solid rgba(248, 250, 252, 0.14)`, subtle inset top highlight and deep shadow.
+- **`.frost-panel-subtle`**: `rgba(19, 34, 56, 0.62)` with `blur(12px)` and `1px solid rgba(248, 250, 252, 0.11)`.
+- **Custom Tailwind v4 Variants:**
+  - `@custom-variant mobile-landscape (@media (orientation: landscape) and (max-height: 540px) and (max-width: 1023px));`
+  - `@custom-variant mobile-portrait (@media (orientation: portrait) and (max-width: 767px));`
+- **Mobile Touch Safety Classes:**
+  - `.mobile-viewport`: `height: 100dvh; max-height: 100dvh; overflow: hidden; overscroll-behavior: none;`
+  - `.drawing-canvas-surface`: `touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;`
+- **Animations (respecting `prefers-reduced-motion: reduce`):**
+  - `flurry-sweep` (780ms frosted light sweep across viewport)
+  - `flurry-particle-gust` (760ms drifting snowflake icons left-to-right on Presenter phase changes)
+  - `frost-shimmer` (300ms subtle radial cyan/white shimmer on Player phase changes)
+  - `phase-enter` (340ms subtle 8px slide-up + fade-in)
+
+### Visual Assets
+- Include two festive raster images in `src/assets/images/` (with graceful Lucide `Snowflake` fallbacks if missing):
+  1. `holiday_crest_emblem.jpg` — square winter holiday crest emblem displayed in the Join Card and Presenter Lobby header.
+  2. `winter_night_backdrop.jpg` — atmospheric winter night landscape rendered at `opacity-35` behind a radial evergreen-to-midnight gradient overlay on the Presenter screen.
+
+### Atmospheric Components (`WinterAtmosphere.tsx`)
+1. **`AmbientSnowCanvas` (`celebrate?: boolean`)**: Fixed `<canvas>` behind UI (`z-10`, `pointer-events-none`), capped at ~35fps (`28ms` frame interval) so screen-sharing stays smooth with low CPU. 58 white snowflakes normally; 120 flakes with every 4th flake in Holiday Gold (`#F4C430`) during `FINAL_LEADERBOARD`. Gentle horizontal sine-wave wobble. Disabled when `prefers-reduced-motion` is enabled.
+2. **`HolidayStringLights`**: Fixed top bar (`z-20`) with a gently draped SVG wire (`viewBox="0 0 1600 44"`) and 16 glowing holiday bulbs cycling colors (`#F4C430`, `#E63946`, `#72EFDD`, `#2A9D8F`). Generates a recurring 16-step random blink pattern (step 15 is an all-lit sparkle moment; guarantees contrast on every frame) ticking every `420ms` with CSS glow (`boxShadow`).
+3. **`SnowFlurryTransition` (`phaseKey`)**: Full-screen frosted sweep + 24 drifting `Snowflake` icons (`z-50`, 820ms) triggered on every Presenter phase change.
+4. **`FrostShimmerTransition` (`phaseKey`)**: Lightweight 320ms radial shimmer triggered on Player phase changes.
+
+---
+
+## 3. Roles, Routing & Entry Flow (`App.tsx` + `PlayerView.tsx`)
+
+Everyone opens the same landing URL (`/`). Role access is determined by a Join Code entered on the landing screen and guarded in `sessionStorage` so directly navigating to `/host` or `/presenter` without unlocking redirects back to `/`. Support configurable `VITE_BASE_PATH` (`import.meta.env.BASE_URL`) for both root hosting and subpath hosting.
+
+### Join Codes (Constants in `src/shared/gameTypes.ts`)
+- **Player Join Code (`ROOM_CODE`):** `USAA` (or easily configurable constant)
+- **Game Master Join Code (`HOST_JOIN_CODE`):** `USAA123` -> unlocks `/host` (`HostView`)
+- **Presenter Join Code (`PRESENTER_JOIN_CODE`):** `USAA321` -> unlocks `/presenter` (`PresenterView`)
+
+### Client Identity (`FirebaseAuthContext.tsx`)
+- No Google login or Firebase Auth required.
+- Persist a stable random client ID (`p_<16-char-uuid>`) in `localStorage` (`tmhb_client_id_v2`) so players can refresh or lock their phones and seamlessly auto-reconnect to their existing player record and score.
+
+### Unjoined Player Entry Flow (2-Step Card)
+- Centered `.frost-panel` card with Holiday Crest Emblem, title **"Hallauer Holiday Party Game"**, error/kick/lobby-reset banners, and live footer (`X players in lobby`).
+- **Step 1 — Join Code:** Auto-uppercased monospace input (`maxLength={10}`). Submitting `USAA123` routes to Host Console; `USAA321` routes to Presenter Screen; `USAA` advances to Step 2; anything else shows an inline error.
+- **Step 2 — Player Setup:** Displays "Joining as a Player" with a "Change Code" back button, plus lock warning banner if the Host locked the room. Two required fields: **First Name** (`maxLength={20}`) and **Last Name** (`maxLength={22}`). Combines to `First Last` (max 44 chars). Enforces duplicate full-name rejection (case-insensitive) for different client IDs. Submit button ("Join Holiday Party") is disabled until connected and both fields are non-empty.
+
+---
+
+## 4. Three Synchronized Views & Complete UX Specifications
+
+### View A: Presenter Screen (`PresenterView.tsx` — Read-Only Broadcast Display)
+Designed for full-screen display on a TV or Microsoft Teams screen share.
+- **Zero spoilers:** NEVER subscribes to `rooms/USAA/secrets/current` and NEVER shows host override buttons or answer keys early.
+- **Corner Broadcast Utility Bar** (top-right, `opacity-25` idle, `opacity-100` on hover/focus): Mute/Unmute Sound, Fullscreen toggle, Exit to Login.
+- **Web Audio API Holiday Sound Engine (`holidayAudio.ts`):** Pure synthesized oscillator chimes (no audio asset files needed). Auto-unlocks on first click/keypress.
+  - `playPhaseChime()` on phase transitions: winter bell triad `G5 (783.99) -> B5 (987.77) -> D6 (1174.66)`.
+  - `playRevealChord()` on `TRIVIA_REVEAL` / `DRAWING_REVEAL`: golden arpeggio `C5 (523.25) -> E5 (659.25) -> G5 (783.99) -> C6 (1046.5)`.
+  - `playCountdownTick()` during the final 5 seconds of timed phases: subtle `880Hz` sine pulse.
+  - `playCelebrationFanfare()` on `FINAL_LEADERBOARD`: 7-note festive fanfare `[523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.51]`.
+- **Phase Views on Presenter:**
+  1. **`LOBBY` (`HostLobbyPhase.tsx`):** 12-column responsive layout:
+     - Left (7 cols): Crest + "Live Holiday Party" + "Hallauer Holiday Party Game", large high-contrast generated QR code pointing to current origin URL + giant gold `ROOM_CODE` (`USAA`), and read-only session summary (`X Trivia Questions · Y Drawing Rounds`).
+     - Right (5 cols, max-height 420px so it never crowds QR): **"Holiday Guest List"** with live count pill, lock icon if locked, and auto-scaling colored pill bubbles showing each guest's **First Name** (appending last initial like `Alex M.` automatically if two guests share a first name; dimmed opacity if disconnected). Bubble size automatically scales down across 5 tiers (`<=6`, `<=12`, `<=20`, `<=32`, `>32` guests).
+  2. **`TRIVIA_QUESTION` & `TRIVIA_REVEAL` (`HostTriviaPhase.tsx`):**
+     - Top `.frost-panel` banner: `Holiday Trivia · Question X of Y · [Category Badge]`, live `answered / expected locked in` counter (with pulsing `"Waiting on 1 more..."` badge when 1 player remains), digital countdown clock (`m:ss` or `ss`s), smooth linear countdown progress bar (turns Holly Red when urgent/low time), and large Fraunces question headline.
+     - 2x2 grid of Option Cards (`A` Snowflake `#E63946`, `B` Trees `#1B7F5C`, `C` Star `#F4C430`, `D` Gift `#0284C7`) using `TriviaOptionIcon`.
+     - On `TRIVIA_REVEAL`: Correct option glows with gold border + `CheckCircle2`, wrong options dim to `opacity-50`, player names appear under whichever option they picked. Below options: 8-col warm gold **"Holiday Fun Fact"** frosted card + 4-col **Correct Players Summary Card** displaying count (`X players earned +1 point`), gold lightning badge **`Fastest: [Name] (+0.1)`**, and names of all correct players.
+  3. **`DRAWING`, `DRAWING_GUESS`, `DRAWING_REVEAL` (`HostDrawingPhase.tsx`, `readOnly`):**
+     - 12-column split: Left 7 cols = framed 4:3 white `DrawingCanvasView` streaming strokes live + Artist name + Frost/Icicle countdown bar.
+     - Right 5 cols:
+       - During `DRAWING`: Explains artist is drawing a secret prompt live, shows guessers watching count & fair scoring rule (`+1` per right guess, `+1/N` to artist).
+       - During `DRAWING_GUESS`: Live submission counter (`X / Y`, pulsing `"Waiting on 1 more..."`), plus 2-column grid of all guessers showing checkmark when submitted vs `"Typing..."`.
+       - During `DRAWING_REVEAL`: Big gold **"Official Holiday Prompt"**, matched ratio (`K of N matched`) and artist points earned (`+X pt`), plus scrollable list of every guesser's submitted quote with star highlight and `+1` / `0` score.
+  4. **`LEADERBOARD` & `FINAL_LEADERBOARD` (`HostLeaderboardPhase.tsx`, `readOnly`):**
+     - `LEADERBOARD`: Top 10 standings after Round X of Y, showing standard competition rank (`1`, `T2`, `T2`, `4`), player name, green round score delta (`+1`, `+1.1`, `+0.5`), and cumulative score.
+     - `FINAL_LEADERBOARD`: **"Hallauer Holiday Party Game Finale — Holiday Champions Podium"** with gold/cyan/red 3-column podium (2nd left, 1st tall center with Crown + Trophy + gold glow, 3rd right) showing ordinal tie labels (`T-1st`, `T-2nd`, etc.), plus remaining players grid underneath.
+
+---
+
+### View B: Game Master Console (`HostView.tsx` — Private Host Control Panel)
+Single-column mobile-friendly (`max-w-2xl`) control console kept on a private screen/phone.
+- **Header:** `"Game Master Controls"`, current phase badge, `Round X/Y`, player count, Exit button.
+- **Primary Phase Action Card** (1 big unambiguous CTA per phase):
+  - `LOBBY`: Player count + Lock indicator + giant gold **Start Game** button (disabled until `>= 1` player).
+  - `TRIVIA_QUESTION`: Category, answered ratio, countdown, question preview, **private green Answer Key box**, and **Skip Timer & Reveal Answer** button.
+  - `TRIVIA_REVEAL`: Correct count, Answer + Fun Fact preview, **Show Leaderboard** (or **Show Final Podium** on last round), plus secondary **Next Round (Skip Leaderboard)** button.
+  - `DRAWING`: Artist name, countdown, **private Secret Prompt box (hidden on Presenter)**, **End Drawing & Guess** button, and **Pick Different Artist** button (fairly rotates to another player who hasn't drawn yet, clears canvas, resets drawing timer).
+  - `DRAWING_GUESS`: Submission count, countdown, secret prompt reminder, and **Close Guessing & Reveal** button.
+  - `DRAWING_REVEAL`: Revealed prompt, artist points earned, **interactive Guess Override list** with **Mark Right / Mark Wrong** toggle buttons per player (instantly recalculates both guesser and artist scores from `roundBaseScores` snapshot in Firestore!), plus **Show Leaderboard / Show Final Podium** and **Next Round (Skip Leaderboard)**.
+  - `LEADERBOARD`: **Start Next Round** CTA.
+  - `FINAL_LEADERBOARD`: **Play Again (Keep Players)** (resets scores to 0, keeps roster, draws fresh unused content) and **Start Fresh Lobby** (clears all players and shows them a friendly reset notice).
+- **Lobby Settings Panel (visible in `LOBBY`):**
+  - **Trivia Questions Slider + `-/+` steppers:** `1` to `50` (default `10`; slider snaps cleanly to `1, 5, 10, 15, ..., 50` while `-/+` fine-tunes by 1). Shows `"X of 50 fresh"` remaining + **Reset Used Trivia** link when > 0 used.
+  - **Drawing Rounds Slider + `-/+` steppers:** `1` to `15` (default `5`). Shows `"X of 25 fresh"` remaining + **Reset Used Drawings** link when > 0 used.
+  - **Show Questions on Phones Toggle (`role="switch"`):** Default `true`. Controls whether mobile controllers display the trivia question text above the A–D buttons.
+- **Round Timers Panel** (shown inside Lobby Settings during `LOBBY`, and as a standalone card during active game — editable between rounds in `LOBBY`, `TRIVIA_REVEAL`, `DRAWING_REVEAL`, `LEADERBOARD`, `FINAL_LEADERBOARD`, and visibly locked with a Lock badge during active timed phases):
+  - **Question Answer Time:** `60s` (`1m`) to `240s` (`4m`), `30s` steps, default `60s` (`1m`).
+  - **Drawing Time:** `60s` (`1m`) to `300s` (`5m`), `30s` steps, default `90s` (`1m 30s`).
+  - **Drawing Guess Time:** `0s (Skip)` to `120s` (`2m`), `30s` steps, default `60s` (`1m`). Setting `0s` skips directly from `DRAWING` to `DRAWING_REVEAL`.
+- **Utility Row:**
+  - **Lock / Unlock Room** toggle (prevents late joins when locked).
+  - **Re-seed Trivia & Drawing Banks** button with confirmation modal (writes the 50 trivia questions & 25 drawing prompts to Firestore without affecting scores).
+  - **End Game** two-click confirm button (`End Game` -> `Confirm End`) during active games.
+- **Player Roster Card:** 2-column list showing every player's name, `Away` badge if disconnected, formatted score, and `X` kick button.
+
+---
+
+### View C: Mobile Player Controller (`PlayerView.tsx` + `PlayerDrawingController.tsx`)
+Zero-scroll `100dvh` portrait-first touch controller tested down to `360x780` and `375x667`.
+- **Portrait Orientation Guard (`OrientationGuards.tsx`):** Calls `screen.orientation.lock('portrait')` when supported and displays a full-screen `"Rotate to Portrait Mode"` overlay ONLY on `mobile-landscape` viewports (`orientation: landscape`, `max-height: 540px`, `max-width: 1023px`) — never blocks desktop screens.
+- **Persistent Role Status Banner** during drawing phases:
+  - `DRAWING` (Active Artist): Bright Gold banner (`#F4C430`) displaying `"YOUR TURN TO DRAW"` + huge secret prompt (`data-testid="drawer-prompt"`).
+  - `DRAWING` (Guessers): Frost Cyan banner `"WATCH TEAMS: [Artist] is drawing..."`.
+  - `DRAWING_GUESS` (Active Artist): Cyan banner `"WAITING FOR GUESSES..."`.
+  - `DRAWING_GUESS` (Guessers): Gold banner `"TIME TO GUESS!"`.
+- **Compact Header (`h-11`):** Player name on left; formatted score (`X pts`) + `Leave` button on right.
+- **Player Phase Views:**
+  - `LOBBY`: `"You're on the list!"` card with player's signed-in name.
+  - `TRIVIA_QUESTION`: Timer + progress bar, optional question card (when `showQuestionOnPhones` is true), and 4 full-width high-contrast tactile buttons (`min-h-[64px]`) for A–D with color/icon coding. Tapping locks in immediately and swaps to `"Locked In!"` confirmation showing chosen letter.
+  - `TRIVIA_REVEAL`: Shows Gold Star (`Correct! +1 Point`) or Gold Zap + **`FASTEST FINGER BONUS (+0.1)`** pill (`Correct! +1.1 Points`), or `"Not Quite!"` / `"Time Expired"` with the correct answer.
+  - `DRAWING` (Artist — `PlayerDrawingController.tsx`):
+    - Frost/Icicle countdown bar at top.
+    - 4:3 HTML5 `<canvas>` (`DrawingCanvasView.tsx`, logical `800x600`, normalized `0.0–1.0` coordinates, quadratic Bézier curve smoothing, pointer capture, sub-pixel jitter filter `< 0.000008`, 28ms point batching locally + throttled Firestore sync every 450ms + immediate flush on stroke end, capped at 250 points/stroke).
+    - Compact 3-row thumb-friendly toolbar:
+      - Row 1: 8 color swatches (`#1A1E2E` Charcoal Black, `#E63946` Holly Red, `#1B7F5C` Evergreen, `#2563EB` Royal Blue, `#F4C430` Holiday Gold, `#8B4513` Gingerbread, `#38BDF8` Ice Cyan, `#FFFFFF` Snow Eraser with Eraser icon).
+      - Row 2: 3 brush sizes (`Fine: 4`, `Medium: 9`, `Bold: 16`) + `Undo` (deletes last stroke) + `Clear` (deletes all strokes).
+      - Row 3: Dedicated full-width green **Done Drawing** button (prevents accidental Clear taps).
+  - `DRAWING` (Guessers): `"Eyes on Microsoft Teams"` card with remaining countdown.
+  - `DRAWING_GUESS`: Artist sees `"Masterpiece Submitted!"` + countdown; Guessers see auto-focused text input (`maxLength={64}`) + **Submit Guess** button -> swaps to `"Guess Submitted!"` showing their quoted guess.
+  - `DRAWING_REVEAL`: Artist sees points earned (`+X Points Earned!` or `Tough Prompt! 0 pts`) and matched ratio; Guessers see `"Spot On! +1 Point"` or `"It was '[Prompt]'"` noting host can still award close calls.
+  - `LEADERBOARD` / `FINAL_LEADERBOARD`: Trophy icon, big Gold rank (`#1`, `T-#2`), tied indicator if tied, formatted total score, and festive footer.
+
+---
+
+## 5. Game State Machine, Content Banks & Scoring Logic (`useRoomSocket.ts` + `gameTypes.ts` + `holidayContent.ts`)
+
+### Game Phases (8 Total)
+`LOBBY` -> (`TRIVIA_QUESTION` -> `TRIVIA_REVEAL` -> optional `LEADERBOARD`) interleaved with (`DRAWING` -> `DRAWING_GUESS` -> `DRAWING_REVEAL` -> optional `LEADERBOARD`) -> `FINAL_LEADERBOARD`.
+
+### Interleaved Game Plan Generation
+- Uses unbiased **Fisher-Yates shuffle** for trivia questions and drawing prompts.
+- Tracks previously used question IDs (`localStorage: tmhb_used_question_ids_v1`) and drawing IDs (`localStorage: usedDrawingIds`) across games so teams never get repeats until the full bank is exhausted (auto-wraps cleanly when exhausted).
+- Interleaves drawing rounds evenly across trivia questions, always opening with trivia when trivia rounds exist.
+- Fair artist rotation: tracks `drawnPlayerIds` on room state so no player draws twice until every connected player has drawn once.
+
+### Auto-Advance & Host Watchdogs
+- Host runs synchronized countdown timers using `timerEndsAt` (epoch ms).
+- **Trivia auto-advance:** Automatically scores & reveals as soon as all connected players submit OR timer hits 0 OR Host clicks Skip.
+- **Drawing auto-advance:** Transitions to `DRAWING_GUESS` (or directly to `DRAWING_REVEAL` if `drawingGuessDurationSec === 0`) when the active artist clicks Done Drawing OR timer hits 0 OR Host clicks End Drawing.
+- **Guessing auto-advance:** Transitions to `DRAWING_REVEAL` and computes scores as soon as all connected eligible guessers submit OR timer hits 0 OR Host clicks Close Guessing.
+
+### Exact Scoring & Ranking Rules
+1. **Trivia Correct:** `+1` point.
+2. **Trivia Fastest Finger Bonus:** `+0.1` extra (`+1.1` total) awarded to the single correct player with the earliest server-verified `currentTriviaAnsweredAt` (`serverTimestamp()` enforced in Firestore rules).
+3. **Drawing Guesser Correct:** `+1` point.
+   - **Smart Fuzzy Matcher (`isGuessAutoMatch`):** Lowercases, strips apostrophes/punctuation and articles (`a`, `an`, `the`), collapses whitespace, matches against `prompt` and `acceptedAliases`, and tolerates simple trailing-`s` singular/plural differences.
+4. **Drawing Artist Score:** `K * (1 / N)` where `K` = number of correct guessers and `N = Math.max(1, eligibleGuessers.length)` (max `+1` point).
+5. **Live Host Override Recalculation:** Before scoring any round, snapshot every player's score into `roundBaseScores`. When the Host toggles `guessCorrectOverride` (`auto` | `correct` | `incorrect`) during `DRAWING_REVEAL`, recompute ALL guessers' and the artist's total scores deterministically from `roundBaseScores` in a single atomic `writeBatch`.
+6. **Score Formatting (`formatScore`):** Round to 2 decimal places, strip trailing `.00` or `.0` (e.g., `2`, `1.1`, `2.33`).
+7. **Competition Tie Rankings (`computeRankedStandings`):** Sort descending by score (tolerance `0.0001`), tie-break display order by `joinedAt`. Identical scores share rank and skip subsequent ranks (`1, T-2nd, T-2nd, #4`).
+
+### Built-In Holiday Content Banks (`src/shared/holidayContent.ts`)
+- **50 Holiday Trivia Questions (`q01`–`q50`)**: Each has `id`, `category` (e.g., Christmas History, Holiday Movies, Holiday Songs, Global Celebrations, Winter Science, Festive Traditions, Holiday Food & Drink), `question`, `options` (`A`–`D`), `correctOption`, and an engaging `funFact`. Auto-seeded into Firestore `/triviaBank/default` by the Host if missing/empty.
+- **25 Simplified Holiday Drawing Prompts (`d01`–`d25`)** with `acceptedAliases`:
+  1. Snowman (`frosty`, `frosty the snowman`)
+  2. Candy Cane (`candycane`, `candy canes`)
+  3. Elf (`christmas elf`, `hermey`, `santas elf`)
+  4. Sleigh (`santas sleigh`, `sled`)
+  5. Gingerbread Man (`gingerbread`, `gingerbread cookie`)
+  6. Mistletoe (`mistle toe`)
+  7. Chimney (`fireplace chimney`)
+  8. Reindeer (`rudolph`, `deer`)
+  9. Stocking (`christmas stocking`, `sock`, `stockings`)
+  10. Snowflake (`snow`, `snow flake`)
+  11. Present (`gift`, `christmas present`, `christmas gift`, `box`)
+  12. Wreath (`christmas wreath`, `holiday wreath`)
+  13. Santa Claus (`santa`, `st nick`, `father christmas`)
+  14. Ornament (`christmas ornament`, `bauble`, `tree ornament`)
+  15. Coal (`lump of coal`, `charcoal`)
+  16. Christmas Tree (`tree`, `pine tree`, `evergreen`)
+  17. Mittens (`mitten`, `gloves`, `winter gloves`)
+  18. Nutcracker (`nut cracker`, `toy soldier`)
+  19. Bell (`jingle bell`, `jingle bells`, `sleigh bell`, `bells`)
+  20. Fireplace (`fire place`, `hearth`)
+  21. Snowball (`snow ball`, `snowball fight`)
+  22. Star (`christmas star`, `tree topper`, `gold star`)
+  23. Scarf (`winter scarf`)
+  24. Eggnog (`egg nog`)
+  25. Sled (`toboggan`, `sledding`)
+  Auto-seeded into Firestore `/drawingBank/default` by the Host if missing/empty.
+
+---
+
+## 6. Firebase Data Model, Security Rules & New Project Setup
+
+### Firestore Collections (`(default)` Database)
+1. `/rooms/USAA`: Authoritative room state (`roomCode`, `hostUid`, `hostJoinCode`, `phase`, `isLocked`, `currentRoundIndex`, `timerEndsAt`, `activeDrawerId`, `currentQuestionId`, `triviaRoundCount`, `drawingRoundCount`, `triviaDurationSec`, `drawingDurationSec`, `drawingGuessDurationSec`, `sessionQuestionIds`, `currentQuestionIndex`, `presetId`, `gamePlan`, `drawnPlayerIds`, `eligibleGuesserIds`, `roundBaseScores`, `canvasPrompt`, `canvasAliases`, `canvasIsComplete`, `phaseChangedAt`, `showQuestionOnPhones`, `fastestTriviaPlayerId`, `createdAt`, `updatedAt`).
+2. `/rooms/USAA/secrets/current`: Secret drawing prompt & aliases (`roomId`, `prompt`, `acceptedAliases`, `updatedAt`). Subscribed ONLY by Game Master and active artist during `DRAWING` / `DRAWING_GUESS`; never read by Presenter.
+3. `/rooms/USAA/players/{playerId}`: Player doc (`uid`, `roomId`, `name`, `score`, `connected`, `joinedAt`, `currentTriviaAnswer` `'' | 'A' | 'B' | 'C' | 'D'`, `currentTriviaAnsweredAt`, `currentGuess`, `guessCorrectOverride` `'auto' | 'correct' | 'incorrect'`, `updatedAt`). Queried with `where('roomId', '==', 'USAA')` and `limit(50)`.
+4. `/rooms/USAA/strokes/{strokeId}`: Vector stroke (`id`, `roomId`, `drawerUid`, `color`, `size`, `points` max 250 `{x,y}`, `createdAt`, `serverCreatedAt`). Queried with `where('roomId', '==', 'USAA')` and `limit(180)`.
+5. `/triviaBank/default` & `/drawingBank/default`: Persistent question/prompt banks (`bankId`, `hostJoinCode`, `questionCount`/`promptCount`, `questions`/`prompts`, `updatedAt`).
+
+### Hardened `firestore.rules` Requirements
+- Default-deny catch-all (`match /{document=**} { allow read, write: if false; }`).
+- Strict schema validation (`hasAll`, `hasOnly`, string lengths, regex ID validation `^[a-zA-Z0-9_\-]+$`, bounded arrays, enum whitelists for phases/colors/brush sizes `[4, 9, 16]`/overrides, numeric bounds).
+- Scope all reads/writes explicitly to `roomId == 'USAA'`, `bankId == 'default'`, `secretId == 'current'`.
+- Enforce `request.time` server timestamps on `createdAt`, `updatedAt`, `serverCreatedAt`, and player `currentTriviaAnsweredAt` (so client clocks cannot game Fastest Finger).
+- Enforce one-shot trivia answer (`existing().currentTriviaAnswer == ''` during `TRIVIA_QUESTION`) and one-shot drawing guess (`existing().currentGuess == ''` during `DRAWING_GUESS` and `activeDrawerId != playerId`).
+- Enforce room lock on player join (`getRoomData(roomId).isLocked == false`).
+- Enforce strokes only created/updated by `activeDrawerId` during `DRAWING` with immutable metadata (`points`-only updates).
+- Validate `firestore.rules` with `npx eslint firestore.rules` using `@firebase/eslint-plugin-security-rules` (0 errors).
+
+### Error Handling & Resilience
+- `src/firebase.ts`: Load Firebase config from `VITE_FIREBASE_*` environment variables with fallback to `firebase-applet-config.json`. Always call `getFirestore(app, firestoreDatabaseId)` defaulting to `'(default)'`. Export `IS_FIREBASE_CONFIGURED` so placeholder credentials show a friendly setup banner rather than crashing. Include structured `handleFirestoreError(error, operationType, path)` + startup `testConnection()` probe (`getDocFromServer(doc(db, 'test', 'connection'))`).
+- `ErrorBoundary.tsx`: Catch runtime/Firestore errors cleanly, with special handling for Firestore daily quota errors and a "Try Again" recovery button.
+
+### Brand-New Firebase Repository & Deployment Config
+Set up all Firebase CLI files cleanly for a **new Firebase project and Hosting site** (`.firebaserc`, `firebase.json` targeting `(default)` Firestore + `firestore.rules` + `firestore.indexes.json` + Firebase Hosting `dist/` with SPA rewrites and immutable `/assets/**` caching, `.env.example`, and `DEPLOY.md`):
+- Ask me for (or let me configure via `.env`) the new Firebase Project ID, Web App `apiKey`, `appId`, `messagingSenderId`, and desired Firebase Hosting site name (e.g., `holiday-party-fun`).
+- Include step-by-step commands in `DEPLOY.md` to initialize/create the Hosting site (`firebase hosting:sites:create <site-id>`), deploy Firestore rules & indexes, and deploy Hosting (`npm run build && firebase deploy --only firestore,hosting`).
+
+### Verification Checklist Before Finishing
+1. `npm run lint` (`tsc --noEmit`) passes with 0 errors.
+2. `npm run build` compiles `dist/` cleanly with 0 errors.
+3. `npx eslint firestore.rules` passes with 0 errors.
+4. Confirm zero hardcoded secrets or old project IDs exist in tracked files.

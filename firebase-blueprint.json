@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Authoritative multiplayer game room state synchronized across Presenter, Game Master, and Player devices.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$" },
+        "hostUid": { "type": "string", "maxLength": 128 },
+        "hostJoinCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "LOBBY",
+            "TRIVIA_QUESTION",
+            "TRIVIA_REVEAL",
+            "DRAWING",
+            "DRAWING_GUESS",
+            "DRAWING_REVEAL",
+            "LEADERBOARD",
+            "FINAL_LEADERBOARD"
+          ]
+        },
+        "isLocked": { "type": "boolean" },
+        "currentRoundIndex": { "type": "integer" },
+        "timerEndsAt": { "type": "integer" },
+        "activeDrawerId": { "type": "string", "maxLength": 128 },
+        "currentQuestionId": { "type": "string", "maxLength": 64 },
+        "triviaRoundCount": { "type": "integer" },
+        "drawingRoundCount": { "type": "integer" },
+        "triviaDurationSec": { "type": "integer" },
+        "drawingDurationSec": { "type": "integer" },
+        "drawingGuessDurationSec": { "type": "integer" },
+        "sessionQuestionIds": { "type": "array" },
+        "currentQuestionIndex": { "type": "integer" },
+        "presetId": { "type": "string", "maxLength": 64 },
+        "gamePlan": { "type": "array" },
+        "drawnPlayerIds": { "type": "array" },
+        "eligibleGuesserIds": { "type": "array" },
+        "roundBaseScores": { "type": "object" },
+        "canvasPrompt": { "type": "string", "maxLength": 120 },
+        "canvasAliases": { "type": "array" },
+        "canvasIsComplete": { "type": "boolean" },
+        "phaseChangedAt": { "type": "integer" },
+        "showQuestionOnPhones": { "type": "boolean" },
+        "fastestTriviaPlayerId": { "type": "string", "maxLength": 128 },
+        "lobbyResetToken": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostJoinCode",
+        "phase",
+        "isLocked",
+        "currentRoundIndex",
+        "timerEndsAt",
+        "activeDrawerId",
+        "currentQuestionId",
+        "triviaRoundCount",
+        "drawingRoundCount",
+        "triviaDurationSec",
+        "drawingDurationSec",
+        "drawingGuessDurationSec",
+        "sessionQuestionIds",
+        "currentQuestionIndex",
+        "presetId",
+        "gamePlan",
+        "drawnPlayerIds",
+        "eligibleGuesserIds",
+        "roundBaseScores",
+        "canvasPrompt",
+        "canvasAliases",
+        "canvasIsComplete",
+        "phaseChangedAt",
+        "showQuestionOnPhones",
+        "fastestTriviaPlayerId",
+        "lobbyResetToken",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomSecret": {
+      "title": "RoomSecret",
+      "description": "Secret drawing prompt and aliases readable only by the Game Master and active artist during drawing phases.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "prompt": { "type": "string", "maxLength": 120 },
+        "acceptedAliases": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "prompt", "acceptedAliases", "updatedAt"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "A guest player participating in the holiday party room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 44 },
+        "score": { "type": "number" },
+        "connected": { "type": "boolean" },
+        "joinedAt": { "type": "integer" },
+        "currentTriviaAnswer": { "type": "string", "enum": ["", "A", "B", "C", "D"] },
+        "currentTriviaAnsweredAt": { "type": "string", "format": "date-time" },
+        "currentGuess": { "type": "string", "maxLength": 64 },
+        "guessCorrectOverride": { "type": "string", "enum": ["auto", "correct", "incorrect"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "name",
+        "score",
+        "connected",
+        "joinedAt",
+        "currentTriviaAnswer",
+        "currentTriviaAnsweredAt",
+        "currentGuess",
+        "guessCorrectOverride",
+        "updatedAt"
+      ]
+    },
+    "Stroke": {
+      "title": "Stroke",
+      "description": "Vector drawing stroke streamed in real time from the active artist to the Presenter screen.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "drawerUid": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "color": {
+          "type": "string",
+          "enum": ["#1A1E2E", "#E63946", "#1B7F5C", "#2563EB", "#F4C430", "#8B4513", "#38BDF8", "#FFFFFF"]
+        },
+        "size": { "type": "integer", "enum": [4, 9, 16] },
+        "points": { "type": "array" },
+        "createdAt": { "type": "integer" },
+        "serverCreatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "drawerUid", "color", "size", "points", "createdAt", "serverCreatedAt"]
+    },
+    "TriviaBank": {
+      "title": "TriviaBank",
+      "description": "Persistent bank of holiday trivia questions seeded by the Game Master.",
+      "type": "object",
+      "properties": {
+        "bankId": { "type": "string", "maxLength": 32 },
+        "hostJoinCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "questionCount": { "type": "integer" },
+        "questions": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bankId", "hostJoinCode", "questionCount", "questions", "updatedAt"]
+    },
+    "DrawingBank": {
+      "title": "DrawingBank",
+      "description": "Persistent bank of holiday drawing prompts and aliases seeded by the Game Master.",
+      "type": "object",
+      "properties": {
+        "bankId": { "type": "string", "maxLength": 32 },
+        "hostJoinCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "promptCount": { "type": "integer" },
+        "prompts": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bankId", "hostJoinCode", "promptCount", "prompts", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Authoritative game room document (scoped to FAM)."
+    },
+    "/rooms/{roomId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/RoomSecret" },
+      "description": "Secret drawing prompt document (scoped to rooms/FAM/secrets/current)."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Player roster, answers, guesses, and scores inside room FAM."
+    },
+    "/rooms/{roomId}/strokes/{strokeId}": {
+      "schema": { "$ref": "#/entities/Stroke" },
+      "description": "Live vector drawing strokes for the active drawing round."
+    },
+    "/triviaBank/{bankId}": {
+      "schema": { "$ref": "#/entities/TriviaBank" },
+      "description": "Holiday trivia question bank (scoped to default)."
+    },
+    "/drawingBank/{bankId}": {
+      "schema": { "$ref": "#/entities/DrawingBank" },
+      "description": "Holiday drawing prompt bank (scoped to default)."
+    }
+  }
+}

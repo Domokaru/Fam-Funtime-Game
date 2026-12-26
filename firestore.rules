@@ -1,0 +1,469 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPhase(phase) {
+      return phase in [
+        'LOBBY',
+        'TRIVIA_QUESTION',
+        'TRIVIA_REVEAL',
+        'DRAWING',
+        'DRAWING_GUESS',
+        'DRAWING_REVEAL',
+        'LEADERBOARD',
+        'FINAL_LEADERBOARD'
+      ];
+    }
+
+    function isValidColor(color) {
+      return color in [
+        '#1A1E2E',
+        '#E63946',
+        '#1B7F5C',
+        '#2563EB',
+        '#F4C430',
+        '#8B4513',
+        '#38BDF8',
+        '#FFFFFF'
+      ];
+    }
+
+    function isValidBrushSize(size) {
+      return size in [4, 9, 16];
+    }
+
+    function roomExists(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId));
+    }
+
+    function getRoomData(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+        'roomCode',
+        'hostUid',
+        'hostJoinCode',
+        'phase',
+        'isLocked',
+        'currentRoundIndex',
+        'timerEndsAt',
+        'activeDrawerId',
+        'currentQuestionId',
+        'triviaRoundCount',
+        'drawingRoundCount',
+        'triviaDurationSec',
+        'drawingDurationSec',
+        'drawingGuessDurationSec',
+        'sessionQuestionIds',
+        'currentQuestionIndex',
+        'presetId',
+        'gamePlan',
+        'drawnPlayerIds',
+        'eligibleGuesserIds',
+        'roundBaseScores',
+        'canvasPrompt',
+        'canvasAliases',
+        'canvasIsComplete',
+        'phaseChangedAt',
+        'showQuestionOnPhones',
+        'fastestTriviaPlayerId',
+        'lobbyResetToken',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'roomCode',
+        'hostUid',
+        'hostJoinCode',
+        'phase',
+        'isLocked',
+        'currentRoundIndex',
+        'timerEndsAt',
+        'activeDrawerId',
+        'currentQuestionId',
+        'triviaRoundCount',
+        'drawingRoundCount',
+        'triviaDurationSec',
+        'drawingDurationSec',
+        'drawingGuessDurationSec',
+        'sessionQuestionIds',
+        'currentQuestionIndex',
+        'presetId',
+        'gamePlan',
+        'drawnPlayerIds',
+        'eligibleGuesserIds',
+        'roundBaseScores',
+        'canvasPrompt',
+        'canvasAliases',
+        'canvasIsComplete',
+        'phaseChangedAt',
+        'showQuestionOnPhones',
+        'fastestTriviaPlayerId',
+        'lobbyResetToken',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.roomCode == 'FAM'
+      && data.hostUid is string && data.hostUid.size() <= 128
+      && data.hostJoinCode is string && data.hostJoinCode.size() >= 4 && data.hostJoinCode.size() <= 20
+      && isValidPhase(data.phase)
+      && data.isLocked is bool
+      && data.currentRoundIndex is int && data.currentRoundIndex >= -1 && data.currentRoundIndex <= 100
+      && data.timerEndsAt is int && data.timerEndsAt >= 0
+      && data.activeDrawerId is string && data.activeDrawerId.size() <= 128
+      && data.currentQuestionId is string && data.currentQuestionId.size() <= 64
+      && data.triviaRoundCount is int && data.triviaRoundCount >= 1 && data.triviaRoundCount <= 75
+      && data.drawingRoundCount is int && data.drawingRoundCount >= 0 && data.drawingRoundCount <= 20
+      && data.triviaDurationSec is int && data.triviaDurationSec >= 15 && data.triviaDurationSec <= 240
+      && data.drawingDurationSec is int && data.drawingDurationSec >= 30 && data.drawingDurationSec <= 300
+      && data.drawingGuessDurationSec is int && data.drawingGuessDurationSec >= 0 && data.drawingGuessDurationSec <= 120
+      && data.sessionQuestionIds is list && data.sessionQuestionIds.size() <= 75
+      && data.currentQuestionIndex is int && data.currentQuestionIndex >= -1 && data.currentQuestionIndex <= 75
+      && data.presetId is string && data.presetId.size() <= 64
+      && data.gamePlan is list && data.gamePlan.size() <= 95
+      && data.drawnPlayerIds is list && data.drawnPlayerIds.size() <= 60
+      && data.eligibleGuesserIds is list && data.eligibleGuesserIds.size() <= 60
+      && data.roundBaseScores is map && data.roundBaseScores.size() <= 60
+      && data.canvasPrompt is string && data.canvasPrompt.size() <= 120
+      && data.canvasAliases is list && data.canvasAliases.size() <= 20
+      && data.canvasIsComplete is bool
+      && data.phaseChangedAt is int && data.phaseChangedAt >= 0
+      && data.showQuestionOnPhones is bool
+      && data.fastestTriviaPlayerId is string && data.fastestTriviaPlayerId.size() <= 128
+      && data.lobbyResetToken is int && data.lobbyResetToken >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSecret(data) {
+      return data.keys().hasAll(['roomId', 'prompt', 'acceptedAliases', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'prompt', 'acceptedAliases', 'updatedAt'])
+        && data.roomId == 'FAM'
+        && data.prompt is string && data.prompt.size() <= 120
+        && data.acceptedAliases is list && data.acceptedAliases.size() <= 20
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+        'uid',
+        'roomId',
+        'name',
+        'score',
+        'connected',
+        'joinedAt',
+        'currentTriviaAnswer',
+        'currentTriviaAnsweredAt',
+        'currentGuess',
+        'guessCorrectOverride',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'roomId',
+        'name',
+        'score',
+        'connected',
+        'joinedAt',
+        'currentTriviaAnswer',
+        'currentTriviaAnsweredAt',
+        'currentGuess',
+        'guessCorrectOverride',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.roomId == 'FAM'
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 44
+      && (data.score is int || data.score is float) && data.score >= 0 && data.score <= 25000
+      && data.connected is bool
+      && data.joinedAt is int && data.joinedAt >= 0
+      && data.currentTriviaAnswer in ['', 'A', 'B', 'C', 'D']
+      && (data.currentTriviaAnsweredAt == null || data.currentTriviaAnsweredAt is timestamp)
+      && data.currentGuess is string && data.currentGuess.size() <= 64
+      && data.guessCorrectOverride in ['auto', 'correct', 'incorrect']
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStroke(data) {
+      return data.keys().hasAll([
+        'id',
+        'roomId',
+        'drawerUid',
+        'color',
+        'size',
+        'points',
+        'createdAt',
+        'serverCreatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'roomId',
+        'drawerUid',
+        'color',
+        'size',
+        'points',
+        'createdAt',
+        'serverCreatedAt'
+      ])
+      && isValidId(data.id)
+      && data.roomId == 'FAM'
+      && isValidId(data.drawerUid)
+      && isValidColor(data.color)
+      && isValidBrushSize(data.size)
+      && data.points is list && data.points.size() >= 1 && data.points.size() <= 250 && data.points[0] is map
+      && data.createdAt is int && data.createdAt >= 0
+      && data.serverCreatedAt is timestamp;
+    }
+
+    function isValidTriviaBank(data) {
+      return data.keys().hasAll(['bankId', 'hostJoinCode', 'questionCount', 'questions', 'updatedAt'])
+        && data.keys().hasOnly(['bankId', 'hostJoinCode', 'questionCount', 'questions', 'updatedAt'])
+        && data.bankId == 'default'
+        && data.hostJoinCode == 'FAM321'
+        && data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 500
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 500 && data.questions[0] is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDrawingBank(data) {
+      return data.keys().hasAll(['bankId', 'hostJoinCode', 'promptCount', 'prompts', 'updatedAt'])
+        && data.keys().hasOnly(['bankId', 'hostJoinCode', 'promptCount', 'prompts', 'updatedAt'])
+        && data.bankId == 'default'
+        && data.hostJoinCode == 'FAM321'
+        && data.promptCount is int && data.promptCount >= 1 && data.promptCount <= 300
+        && data.prompts is list && data.prompts.size() >= 1 && data.prompts.size() <= 300 && data.prompts[0] is map
+        && data.updatedAt is timestamp;
+    }
+
+    // Authoritative Room Document (scoped explicitly to FAM)
+    match /rooms/{roomId} {
+      allow get: if roomId == 'FAM';
+      allow list: if false;
+
+      allow create: if roomId == 'FAM'
+        && isValidRoom(incoming())
+        && incoming().hostJoinCode == 'FAM321'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if roomId == 'FAM'
+        && isValidRoom(incoming())
+        && incoming().roomCode == existing().roomCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().hostJoinCode == 'FAM321'
+            && existing().hostJoinCode == 'FAM321'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hostUid',
+              'phase',
+              'isLocked',
+              'currentRoundIndex',
+              'timerEndsAt',
+              'activeDrawerId',
+              'currentQuestionId',
+              'triviaRoundCount',
+              'drawingRoundCount',
+              'triviaDurationSec',
+              'drawingDurationSec',
+              'drawingGuessDurationSec',
+              'sessionQuestionIds',
+              'currentQuestionIndex',
+              'presetId',
+              'gamePlan',
+              'drawnPlayerIds',
+              'eligibleGuesserIds',
+              'roundBaseScores',
+              'canvasPrompt',
+              'canvasAliases',
+              'canvasIsComplete',
+              'phaseChangedAt',
+              'showQuestionOnPhones',
+              'fastestTriviaPlayerId',
+              'lobbyResetToken',
+              'updatedAt'
+            ])
+          )
+          ||
+          (
+            existing().phase == 'DRAWING'
+            && incoming().hostJoinCode == existing().hostJoinCode
+            && incoming().canvasIsComplete == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['canvasIsComplete', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Secret Drawing Prompt Document (never subscribed by Presenter)
+      match /secrets/{secretId} {
+        allow get: if roomId == 'FAM' && secretId == 'current';
+        allow list: if false;
+
+        allow create, update: if roomId == 'FAM'
+          && secretId == 'current'
+          && isValidSecret(incoming())
+          && incoming().updatedAt == request.time
+          && roomExists(roomId)
+          && getRoomData(roomId).hostJoinCode == 'FAM321';
+
+        allow delete: if roomId == 'FAM'
+          && secretId == 'current'
+          && roomExists(roomId)
+          && getRoomData(roomId).hostJoinCode == 'FAM321';
+      }
+
+      // Players Subcollection
+      match /players/{playerId} {
+        allow get: if roomId == 'FAM' && isValidId(playerId);
+        allow list: if roomId == 'FAM' && resource.data.roomId == 'FAM';
+
+        allow create: if roomId == 'FAM'
+          && isValidId(playerId)
+          && isValidPlayer(incoming())
+          && incoming().uid == playerId
+          && incoming().roomId == roomId
+          && incoming().score == 0
+          && incoming().currentTriviaAnswer == ''
+          && incoming().currentTriviaAnsweredAt == null
+          && incoming().currentGuess == ''
+          && incoming().guessCorrectOverride == 'auto'
+          && incoming().updatedAt == request.time
+          && roomExists(roomId)
+          && getRoomData(roomId).isLocked == false;
+
+        allow update: if roomId == 'FAM'
+          && isValidId(playerId)
+          && isValidPlayer(incoming())
+          && incoming().uid == existing().uid
+          && incoming().roomId == existing().roomId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && roomExists(roomId)
+          && (
+            // Action 1: Presence reconnect / disconnect toggle
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'updatedAt'])
+            )
+            ||
+            // Action 2: One-shot trivia answer with server-verified timestamp
+            (
+              getRoomData(roomId).phase == 'TRIVIA_QUESTION'
+              && existing().currentTriviaAnswer == ''
+              && incoming().currentTriviaAnswer in ['A', 'B', 'C', 'D']
+              && incoming().currentTriviaAnsweredAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'currentTriviaAnswer',
+                'currentTriviaAnsweredAt',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 3: One-shot drawing guess (non-artist only)
+            (
+              getRoomData(roomId).phase == 'DRAWING_GUESS'
+              && getRoomData(roomId).activeDrawerId != playerId
+              && existing().currentGuess == ''
+              && incoming().currentGuess.size() >= 1
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'currentGuess',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 4: Game Master scoring, override, and round reset
+            (
+              getRoomData(roomId).hostJoinCode == 'FAM321'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'score',
+                'currentTriviaAnswer',
+                'currentTriviaAnsweredAt',
+                'currentGuess',
+                'guessCorrectOverride',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if roomId == 'FAM' && isValidId(playerId);
+      }
+
+      // Live Vector Strokes Subcollection
+      match /strokes/{strokeId} {
+        allow get: if roomId == 'FAM' && isValidId(strokeId);
+        allow list: if roomId == 'FAM' && resource.data.roomId == 'FAM';
+
+        allow create: if roomId == 'FAM'
+          && isValidId(strokeId)
+          && isValidStroke(incoming())
+          && incoming().id == strokeId
+          && incoming().roomId == roomId
+          && incoming().serverCreatedAt == request.time
+          && roomExists(roomId)
+          && getRoomData(roomId).phase == 'DRAWING'
+          && getRoomData(roomId).activeDrawerId == incoming().drawerUid;
+
+        allow update: if roomId == 'FAM'
+          && isValidId(strokeId)
+          && isValidStroke(incoming())
+          && incoming().id == existing().id
+          && incoming().roomId == existing().roomId
+          && incoming().drawerUid == existing().drawerUid
+          && incoming().color == existing().color
+          && incoming().size == existing().size
+          && incoming().createdAt == existing().createdAt
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['points'])
+          && roomExists(roomId)
+          && getRoomData(roomId).phase == 'DRAWING'
+          && getRoomData(roomId).activeDrawerId == existing().drawerUid;
+
+        allow delete: if roomId == 'FAM' && isValidId(strokeId);
+      }
+    }
+
+    // Persistent Holiday Trivia Bank
+    match /triviaBank/{bankId} {
+      allow get: if bankId == 'default';
+      allow list: if false;
+
+      allow create, update: if bankId == 'default'
+        && isValidTriviaBank(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Persistent Holiday Drawing Bank
+    match /drawingBank/{bankId} {
+      allow get: if bankId == 'default';
+      allow list: if false;
+
+      allow create, update: if bankId == 'default'
+        && isValidDrawingBank(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}
